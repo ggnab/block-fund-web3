@@ -104,6 +104,43 @@ export default function App() {
     }, 4500);
     return () => clearInterval(interval);
   }, []);
+  
+  useEffect(() => {
+    const ethereum = (window as any).ethereum;
+
+    if (!ethereum) return;
+
+    const handleAccountsChanged = async (accounts: string[]) => {
+      if (accounts.length === 0) {
+        setRealAccount(null);
+        setRealBalance('0');
+        showToast('MetaMask đã ngắt kết nối khỏi ứng dụng.', 'info');
+        return;
+      }
+
+      const nextAccount = accounts[0];
+      setRealAccount(nextAccount);
+      try {
+        const provider = new ethers.BrowserProvider(ethereum);
+        const balanceWei = await provider.getBalance(nextAccount);
+        setRealBalance(Number(ethers.formatEther(balanceWei)).toFixed(4));
+
+        showToast(`Đã chuyển sang ví ${nextAccount.slice(0, 6)}...${nextAccount.slice(-4)}`,'success');
+        if (isRealMode) {
+          await loadRealData();
+        }
+      }   catch (error) {
+        console.error('Không thể cập nhật tài khoản MetaMask:', error);
+        showToast('Không thể cập nhật dữ liệu ví mới.', 'error');
+      }
+    };
+
+    ethereum.on('accountsChanged', handleAccountsChanged);
+
+    return () => {
+      ethereum.removeListener('accountsChanged', handleAccountsChanged);
+    };
+  }, [isRealMode, realContractAddress]);
 
   // --- Normal UI States ---
   const [selectedAccountIdx, setSelectedAccountIdx] = useState<number>(0);
@@ -214,6 +251,9 @@ export default function App() {
       loadRealData();
     }
   }, [isRealMode, realContractAddress]);
+  const handleConnectRealWallet = async () => {
+    await loadRealData();
+  };
 
   const activeAccount = accounts[selectedAccountIdx];
 
@@ -265,6 +305,33 @@ export default function App() {
     setSelectedAccountIdx(idx);
     setIsAccountSelectOpen(false);
     showToast(`Đã chuyển sang tài khoản: ${accounts[idx].label}`, "info");
+  };
+
+  const handleDisconnectRealWallet = async () => {
+    const ethereum = (window as any).ethereum;
+
+    try {
+      if (ethereum) {
+        await ethereum.request({
+          method: 'wallet_revokePermissions',
+          params: [
+            {
+              eth_accounts: {},
+            },
+          ],
+        });
+      }
+    } catch (error) {
+      console.warn('MetaMask không hỗ trợ hoặc không thể thu hồi quyền tự động:',
+        error
+      );
+    } finally {
+      setRealAccount(null);
+      setRealBalance('0');
+      setSelectedCampaignId(null);
+
+      showToast('Đã đăng xuất ví. Hãy kết nối lại và chọn account MetaMask mong muốn.','info');
+    }
   };
 
   // Safe getter for active selection
@@ -1197,22 +1264,32 @@ export default function App() {
             {/* Connect button visual matching RainbowKit styles */}
             {isRealMode ? (
               realAccount ? (
-                <button
-                  onClick={loadRealData}
-                  className="px-4 py-2 bg-gradient-to-r from-emerald-500/10 to-indigo-500/10 text-white font-extrabold text-[11px] rounded-xl shadow-lg border border-indigo-550/30 hover:brightness-110 active:scale-95 transition cursor-pointer flex items-center gap-1.5"
-                  title="Tải lại ví MetaMask Sepolia"
-                >
-                  <span className="w-1.5 h-1.5 bg-emerald-450 bg-emerald-400 rounded-full animate-pulse"></span>
-                  <span className="font-mono text-indigo-300">
-                    {realAccount.slice(0, 6)}...{realAccount.slice(-4)}
-                  </span>
-                  <span className="ml-1 px-2 py-0.5 bg-white/5 rounded-lg text-emerald-400 font-mono text-[9px] font-bold font-black">
-                    {realBalance} ETH
-                  </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={loadRealData}
+                    className="px-4 py-2 bg-gradient-to-r from-emerald-500/10 to-indigo-500/10 text-white font-extrabold text-[11px] rounded-xl shadow-lg border border-indigo-500/30 hover:brightness-110 active:scale-95 transition cursor-pointer flex items-center gap-1.5"
+                    title="Tải lại ví MetaMask Sepolia"
+                  >
+                    <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse"></span>
+                    <span className="font-mono text-indigo-300">
+                      {realAccount.slice(0, 6)}...{realAccount.slice(-4)}
+                    </span>
+                    <span className="ml-1 px-2 py-0.5 bg-white/5 rounded-lg text-emerald-400 font-mono text-[9px] font-black">
+                      {realBalance} ETH
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={handleDisconnectRealWallet}
+                    className="px-3 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-bold text-[10px] uppercase tracking-wider rounded-xl border border-rose-500/20 active:scale-95 transition cursor-pointer"
+                    title="Ngắt kết nối ví khỏi ứng dụng"
+                  >
+                  Đăng xuất
                 </button>
+                </div>
               ) : (
                 <button
-                  onClick={loadRealData}
+                  onClick={handleConnectRealWallet}
                   className="px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:brightness-110 font-bold text-xs text-white rounded-xl shadow-lg active:scale-95 transition cursor-pointer"
                 >
                   Kết nối MetaMask
