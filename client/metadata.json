@@ -1,0 +1,6 @@
+{
+  "name": "Web3 Crowdfunding DApp",
+  "description": "A highly polished and interactive Web3 Crowdfunding Platform DApp featuring wallet connectivity, realistic campaign management, real-time donation simulation, and an integrated smart contract terminal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
